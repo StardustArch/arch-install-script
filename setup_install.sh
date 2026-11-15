@@ -41,16 +41,19 @@ Etapas disponíveis:
   greetd    5 - Configuração do Display Manager (Greetd + tuigreet)
   cache     6 - Inicialização de cache e ficheiro de tema
   nix       7 - Instalação do Nix, flakes, Home Manager e dotfiles
-  vscode    8 - Configuração do VS Code / VSCodium e extensões
-  zsh       9 - Definir Zsh do Nix como shell padrão
-  themes   10 - Compatibilidade de temas (Nix -> Arch bridge) e serviços
-  qt       11 - Tema Qt/KDE (qt6ct-kde, esquema 'noctalia' para o Dolphin)
+  zsh       8 - Definir Zsh do Nix como shell padrão
+  themes    9 - Compatibilidade de temas (Nix -> Arch bridge) e serviços
+  qt       10 - Tema Qt/KDE (qt6ct-kde, esquema 'noctalia' para o Dolphin)
+
+  Aplicações opcionais (camada apps): ./apps.sh --plan | --install ...
 
 Exemplos:
   $0                      # executa tudo (predefinido)
   $0 --stage=plymouth     # executa apenas a etapa do Plymouth
   $0 plymouth             # idem (forma curta)
   $0 --stage=nix          # executa apenas Nix + Home Manager
+  $0 --with-apps          # core + instala as apps opcionais sem perguntar
+  $0 --no-apps            # core sem oferecer a camada de apps
 
 Notas:
   - Algumas etapas têm dependências de etapas anteriores (ver validações).
@@ -71,6 +74,14 @@ while [[ $# -gt 0 ]]; do
       STAGE="$2"
       shift 2
       ;;
+    --with-apps)
+      WITH_APPS=yes
+      shift
+      ;;
+    --no-apps)
+      WITH_APPS=no
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -85,6 +96,13 @@ done
 
 # Normaliza STAGE para minúsculas
 STAGE="$(echo "$STAGE" | tr '[:upper:]' '[:lower:]')"
+WITH_APPS="${WITH_APPS:-auto}"
+
+# A etapa vscode mudou para a camada de apps
+if [ "$STAGE" = "vscode" ]; then
+  echo "Movido para a camada de apps: ./apps.sh --install --only vscode"
+  exit 0
+fi
 
 # ==========================================
 # CONTROLO DE EXECUÇÃO DE ETAPA
@@ -134,14 +152,6 @@ check_prerequisites() {
       log "Validando pré-requisitos da etapa 'nix'..."
       if ! command -v curl &>/dev/null; then
         err "curl não está instalado (necessário para instalar o Nix)."
-        exit 1
-      fi
-      ;;
-    vscode)
-      log "Validando pré-requisitos da etapa 'vscode'..."
-      if ! command -v yay &>/dev/null; then
-        err "yay não está instalado (necessário para instalar o VSCodium)."
-        err "Execute primeiro: $0 --stage=yay"
         exit 1
       fi
       ;;
@@ -496,81 +506,11 @@ stage_nix() {
   fi
 }
 
-stage_vscode() {
-  # ==========================================
-  # 8. CONFIGURAÇÃO DO VS CODE (AUTOMATIZADA)
-  # ==========================================
-  log "Etapa 8/10 - Instalação e Configuração do VS Code..."
-
-  # 1. Instalar o binário do Arch (Versão OSS oficial)
-  # Nota: Usamos 'code' do repo oficial. Se preferires mesmo o VSCodium, usa 'yay -S vscodium-bin'
-  if ! command -v codium &> /dev/null; then
-    yay -S --noconfirm --needed vscodium-bin
-  fi
-
-  # 2. Lista de Extensões (IDs do Marketplace)
-  # Aqui traduzimos do Nix para o nome real na loja
-  EXTENSIONS=(
-      # --- Estética ---
-      "PKief.material-icon-theme"
-      "yukina.nordavind"
-
-      # --- Stack Web (Svelte, Vue) ---
-      "svelte.svelte-vscode"
-      "Vue.volar"
-      "dbaeumer.vscode-eslint"
-      "esbenp.prettier-vscode"
-      "bradlc.vscode-tailwindcss"
-
-      # --- Python (Agora instala sem pedir licença!) ---
-      "ms-python.python"
-
-      # --- Utilitários ---
-      "eamodio.gitlens"
-      "EditorConfig.EditorConfig"
-
-      # --- Opcional: Database ---
-      # "mtxr.sqltools"
-      "cweijan.vscode-database-client2"
-  )
-
-  log "Instalando extensões do VS Code..."
-  for ext in "${EXTENSIONS[@]}"; do
-    # --force garante que atualiza se já existir
-    codium --install-extension "$ext" --force || warn "Falha ao instalar $ext (pode já estar instalada ou sem internet)"
-  done
-
-  # 3. Criar settings.json base (Se não existir)
-  # Isto é CRÍTICO para o teu script de temas não falhar na primeira execução
-  VSCODE_DIR="$HOME/.config/VSCodium/User" # Caminho do 'code' no Arch
-  # Se usares vscodium, o caminho é "$HOME/.config/VSCodium/User"
-
-  mkdir -p "$VSCODE_DIR"
-  SETTINGS_FILE="$VSCODE_DIR/settings.json"
-
-  if [ ! -f "$SETTINGS_FILE" ]; then
-    log "Criando settings.json padrão..."
-    cat <<EOF > "$SETTINGS_FILE"
-{
-    "workbench.colorTheme": "Nightingale",
-    "workbench.iconTheme": "material-icon-theme",
-    "editor.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
-    "editor.fontLigatures": true,
-    "editor.fontSize": 14,
-    "window.menuBarVisibility": "toggle",
-    "files.autoSave": "afterDelay"
-}
-EOF
-  else
-    log "settings.json já existe. Mantendo configuração atual."
-  fi
-}
-
 stage_zsh() {
   # ====================================================
-  # 9. DEFINIR ZSH DO NIX COMO DEFAULT
+  # 8. DEFINIR ZSH DO NIX COMO DEFAULT
   # ====================================================
-  log "Etapa 9/10 - Definir Zsh do Nix como shell padrão..."
+  log "Etapa 8/10 - Definir Zsh do Nix como shell padrão..."
 
   echo "Setting Zsh as the default shell..."
 
@@ -594,7 +534,7 @@ stage_themes() {
   # ====================================================
   # 10. COMPATIBILIDADE DE TEMAS (NIX -> ARCH BRIDGE)
   # ====================================================
-  log "Etapa 10/10 - Compatibilidade de temas (Nix -> Arch Bridge)..."
+  log "Etapa 9/10 - Compatibilidade de temas (Nix -> Arch Bridge)..."
 
   log "Criando pontes de ícones e temas para compatibilidade com Arch..."
 
@@ -691,7 +631,7 @@ stage_qt() {
   # ==========================================
   # 11. TEMA QT / KDE (Dolphin e outras apps Qt seguem o Noctalia)
   # ==========================================
-  log "Etapa 11 - Tema Qt/KDE (qt6ct-kde + esquema 'noctalia')..."
+  log "Etapa 10 - Tema Qt/KDE (qt6ct-kde + esquema 'noctalia')..."
 
   local QT_CONF="$HOME/.config/qt6ct/qt6ct.conf"
   local KDEGLOBALS="$HOME/.config/kdeglobals"
@@ -748,10 +688,41 @@ if [[ "$STAGE" == "all" ]]; then
   stage_greetd
   stage_cache
   stage_nix
-  stage_vscode
   stage_zsh
   stage_themes
   stage_qt
+
+  # ==========================================
+  # CAMADA OPCIONAL DE APPS (após o core, sem dependê-la)
+  # ==========================================
+  APPS_RUN=0
+  case "$WITH_APPS" in
+    yes)  APPS_RUN=1 ;;
+    no)   APPS_RUN=0 ;;
+    auto) [ -t 0 ] && APPS_RUN=1 ;;
+  esac
+
+  if [ "$APPS_RUN" -eq 1 ]; then
+    if [ -f "$REPO_DIR/apps.sh" ]; then
+      echo
+      log ">>> Camada opcional de aplicações <<<"
+      "$REPO_DIR/apps.sh" --plan
+      if [ "$WITH_APPS" = "yes" ]; then
+        log "A instalar apps (--with-apps)..."
+        "$REPO_DIR/apps.sh" --install --yes || warn "camada de apps falhou (opcional, o core já terminou)"
+      else
+        read -rp "Instalar também estas apps? [y/N] " APPS_ANSWER
+        if [[ "$APPS_ANSWER" =~ ^[yY]$ ]]; then
+          log "A instalar apps..."
+          "$REPO_DIR/apps.sh" --install --yes || warn "camada de apps falhou (opcional, o core já terminou)"
+        else
+          log "Camada de apps ignorada pelo utilizador."
+        fi
+      fi
+    else
+      warn "apps.sh não encontrado em $REPO_DIR; camada de apps ignorada."
+    fi
+  fi
 else
   log ">>> INICIANDO SETUP 'ARCH ETERNO' (etapa isolada: $STAGE) <<<"
   case "$STAGE" in
@@ -762,7 +733,6 @@ else
     greetd)    stage_greetd ;;
     cache)     stage_cache ;;
     nix)       stage_nix ;;
-    vscode)    stage_vscode ;;
     zsh)       stage_zsh ;;
     themes)    stage_themes ;;
     qt)        stage_qt ;;
