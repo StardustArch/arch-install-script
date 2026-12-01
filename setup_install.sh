@@ -184,6 +184,14 @@ check_prerequisites() {
         exit 1
       fi
       ;;
+    fonts)
+      log "Validando pré-requisitos da etapa 'fonts'..."
+      if ! command -v yay &>/dev/null; then
+        err "yay não está instalado (necessário para pacotes AUR de fonte)."
+        err "Execute primeiro: $0 --stage=yay"
+        exit 1
+      fi
+      ;;
     yay)
       # Não tem pré-requisitos além do próprio sistema
       ;;
@@ -269,7 +277,7 @@ stage_packages() {
       hyprland xorg-xwayland
       kitty hyprtoolkit
       pipewire pipewire-pulse wireplumber polkit-gnome gnome-disk-utility
-      thunar tumbler ttf-jetbrains-mono-nerd flatpak
+      thunar tumbler ttf-jetbrains-mono-nerd ttf-cascadia-code-nerd noto-fonts-emoji flatpak
       xdg-desktop-portal-hyprland qt5-wayland qt6-wayland
       xdg-desktop-portal
       brightnessctl
@@ -298,6 +306,35 @@ stage_packages() {
     log "Habilitando Podman Socket..."
     systemctl --user enable --now podman.socket
   fi
+}
+
+stage_fonts() {
+  # ==========================================
+  # FONTES DO SISTEMA (fontconfig + fc-cache)
+  # ==========================================
+  log "Etapa - Fontes do sistema..."
+  log "Verificando pacotes de fonte..."
+
+  local FONT_PKGS=(ttf-cascadia-code-nerd noto-fonts-emoji ttf-jetbrains-mono-nerd)
+  local MISSING=()
+
+  for pkg in "${FONT_PKGS[@]}"; do
+    if ! pacman -Q "$pkg" &>/dev/null; then
+      MISSING+=("$pkg")
+    fi
+  done
+
+  if [ ${#MISSING[@]} -gt 0 ]; then
+    log "Instalando fontes ausentes: ${MISSING[*]}"
+    yay -S --noconfirm --needed "${MISSING[@]}"
+  else
+    log "Todas as fontes do sistema já estão instaladas."
+  fi
+
+  log "Reconstruindo cache do fontconfig (fc-cache)..."
+  fc-cache -fv
+
+  log "Fontes do sistema configuradas."
 }
 
 stage_plymouth() {
@@ -684,6 +721,7 @@ if [[ "$STAGE" == "all" ]]; then
   stage_mirrors
   stage_yay
   stage_packages
+  stage_fonts
   stage_plymouth
   stage_greetd
   stage_cache
@@ -729,6 +767,7 @@ else
     mirrors)   stage_mirrors ;;
     yay)       stage_yay ;;
     packages)  stage_packages ;;
+    fonts)     stage_fonts ;;
     plymouth)  stage_plymouth ;;
     greetd)    stage_greetd ;;
     cache)     stage_cache ;;
