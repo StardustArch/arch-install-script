@@ -1,0 +1,3 @@
+# Tema e tamanho do cursor — devem bater com /usr/share/icons/<tema>
+XCURSOR_THEME=Bibata-Modern-Ice
+XCURSOR_SIZE=24
