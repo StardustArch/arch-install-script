@@ -44,6 +44,7 @@ Etapas disponíveis:
   zsh       8 - Definir Zsh do Nix como shell padrão
   themes    9 - Compatibilidade de temas (Nix -> Arch bridge) e serviços
   qt       10 - Tema Qt/KDE (qt6ct-kde, esquema 'noctalia' para o Dolphin)
+  dotfiles 11 - Liga dotfiles do desktop via GNU Stow (hypr, kitty, noctalia, gtk, uwsm, fontconfig)
 
   Aplicações opcionais (camada apps): ./apps.sh --plan | --install ...
 
@@ -86,6 +87,10 @@ while [[ $# -gt 0 ]]; do
       usage
       exit 0
       ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
     *)
       # Forma curta: $0 plymouth
       STAGE="$1"
@@ -97,6 +102,7 @@ done
 # Normaliza STAGE para minúsculas
 STAGE="$(echo "$STAGE" | tr '[:upper:]' '[:lower:]')"
 WITH_APPS="${WITH_APPS:-auto}"
+DRY_RUN="${DRY_RUN:-0}"
 
 # A etapa vscode mudou para a camada de apps
 if [ "$STAGE" = "vscode" ]; then
@@ -289,6 +295,7 @@ stage_packages() {
       # Temas de cursor e ícones (AUR) — necessários para o cursor não desaparecer em bare metal
       bibata-cursor-theme papirus-icon-theme
       podman distrobox podman-compose btop plymouth
+      stow
   )
 
   # qt6ct-kde substitui o qt6ct e os dois conflitam: com --noconfirm o pacman
@@ -618,6 +625,9 @@ stage_themes() {
   if command -v /usr/bin/gsettings &>/dev/null; then
     /usr/bin/gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark' 2>/dev/null || true
     /usr/bin/gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3' 2>/dev/null || true
+    /usr/bin/gsettings set org.gnome.desktop.interface font-name 'CaskaydiaCove Nerd Font 10' 2>/dev/null || true
+    /usr/bin/gsettings set org.gnome.desktop.interface document-font-name 'CaskaydiaCove Nerd Font 10' 2>/dev/null || true
+    /usr/bin/gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 10' 2>/dev/null || true
   fi
 
   log "Pontes criadas com sucesso! Thunar e Hyprland agora reconhecem os temas."
@@ -708,6 +718,81 @@ stage_qt() {
 }
 
 # ==========================================
+# 11. DOTFILES VIA GNU STOW (desktop)
+# ==========================================
+stage_dotfiles() {
+  log "Etapa 11/11 - Ligação de dotfiles do desktop via GNU Stow..."
+
+  local STOW_PACKAGES=(hypr kitty noctalia gtk uwsm fontconfig)
+  local pkg src rel target target_real backup_root ts
+
+  backup_root="$HOME/.local/state/arch-install-script/backup"
+  ts="$(date '+%Y%m%d-%H%M%S')"
+
+  # Verifica se stow está disponível
+  if ! command -v stow &>/dev/null; then
+    err "stow não está instalado. Adicione 'stow' aos pacotes (etapa packages) e volte a executar."
+    exit 1
+  fi
+
+  # Pré-voo: para cada ficheiro que os pacotes criariam em $HOME
+  for pkg in "${STOW_PACKAGES[@]}"; do
+    local pkg_dir="$REPO_DIR/$pkg"
+    if [ ! -d "$pkg_dir" ]; then
+      warn "Pacote stow '$pkg' não encontrado em $pkg_dir. A ignorar."
+      continue
+    fi
+
+    while IFS= read -r -d '' src; do
+      # Caminho relativo à raiz do pacote
+      rel="${src#$pkg_dir/}"
+      target="$HOME/$rel"
+
+      if [ -L "$target" ]; then
+        target_real="$(readlink "$target")"
+        # Resolve symlinks relativos para absoluto
+        case "$target_real" in
+          /*) ;;
+          *) target_real="$(dirname "$target")/$target_real" ;;
+        esac
+        target_real="$(cd "$(dirname "$target_real")" 2>/dev/null && pwd)/$(basename "$target_real")"
+
+        if [[ "$target_real" == "$REPO_DIR"* ]]; then
+          log "OK (symlink para o repo): $target"
+        elif [[ "$target_real" == /nix/store/* ]]; then
+          log "Removendo link restante do Home Manager: $target -> $target_real"
+          if [ "$DRY_RUN" -ne 1 ]; then
+            rm -f "$target"
+          fi
+        else
+          warn "Symlink existente não gerido por este script: $target -> $target_real"
+        fi
+      elif [ -e "$target" ]; then
+        # Ficheiro/dir real (não é symlink)
+        local backup_dest="$backup_root/$ts/$rel"
+        mkdir -p "$(dirname "$backup_dest")"
+        log "A mover ficheiro real para backup: $target -> $backup_dest"
+        if [ "$DRY_RUN" -ne 1 ]; then
+          mv "$target" "$backup_dest"
+        fi
+      else
+        log "OK (não existe): $target"
+      fi
+    done < <(find "$pkg_dir" -type f -print0 | sort -z)
+  done
+
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log "DRY-RUN: stow não executado. Corra sem --dry-run para aplicar."
+    return 0
+  fi
+
+  # Aplica stow com --no-folding (pastas continuam reais; Noctalia escreve nelas)
+  log "A executar: stow --no-folding -R -t '$HOME' -d '$REPO_DIR' ${STOW_PACKAGES[*]}"
+  stow --no-folding -R -t "$HOME" -d "$REPO_DIR" "${STOW_PACKAGES[@]}"
+  log "Stow concluído."
+}
+
+# ==========================================
 # EXECUÇÃO
 # ==========================================
 
@@ -726,6 +811,7 @@ if [[ "$STAGE" == "all" ]]; then
   stage_greetd
   stage_cache
   stage_nix
+  stage_dotfiles
   stage_zsh
   stage_themes
   stage_qt
@@ -775,6 +861,7 @@ else
     zsh)       stage_zsh ;;
     themes)    stage_themes ;;
     qt)        stage_qt ;;
+    dotfiles)  stage_dotfiles ;;
     *)
       err "Etapa desconhecida: $STAGE"
       usage
