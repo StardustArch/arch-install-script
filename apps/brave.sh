@@ -15,4 +15,17 @@ app_post() {
   warn "Brave: o tema vem do template comunitário 'brave' do Noctalia."
   warn "Na primeira vez, carregue a pasta ~/.local/state/noctalia/community-templates/brave"
   warn "em brave://extensions (Developer mode → Load unpacked)."
+
+  # Mitigar flicker/renderização do Electron em Wayland (Hyprland)
+  CHROMIUM_FLAGS="$HOME/.config/BraveSoftware/Brave-Browser/chromium-flags.conf"
+  mkdir -p "$(dirname "$CHROMIUM_FLAGS")"
+  if [ ! -f "$CHROMIUM_FLAGS" ]; then
+    echo "Criando chromium-flags.conf para o Brave..."
+    cat <<EOF > "$CHROMIUM_FLAGS"
+--ozone-platform-hint=auto
+--enable-features=UseOzonePlatform
+EOF
+  else
+    echo "chromium-flags.conf já existe. Mantendo configuração atual."
+  fi
 }
