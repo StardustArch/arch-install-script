@@ -19,14 +19,18 @@ Sempre nesta ordem:
 
 Existir não basta: tem de ter a versão certa e compilar.
 
-## 2) O que fica com o pacman vs o que fica com o Nix
+## 2) O que fica com o pacman vs o que fica com o Nix vs o que fica com o Stow
 
 * **pacman (camada sistema):** tudo o que se integra com o sistema —
   setuid, unidades systemd, drivers, GUI, GTK/GLib/dconf, portais
   (xdg-desktop-portal), display manager, servidor de som, etc.
-* **Nix Home Manager (camada utilizador):** terminal, shell e dotfiles do
-  utilizador (zsh, starship, neovim, tmux, aliases, ficheiros de config
-  geridos pelo Home Manager).
+* **GNU Stow (camada utilizador — dotfiles do desktop):** symlinks para o
+  repo, editáveis diretamente. Abrange: `hypr/`, `kitty/`, `noctalia/`,
+  `gtk/`, `uwsm/`, `fontconfig/` em `~/.config/`. Aplica-se com
+  `stow --no-folding -R -t "$HOME" -d <repo> <pacotes>`.
+* **Nix Home Manager (camada utilizador — CLI e shell):** pacotes de
+  terminal, shell, editor e aliases (zsh, starship, neovim, tmux, git,
+  zoxide, yazi). Gerido com `home-manager switch`.
 
 ## 3) Um dono por programa
 
@@ -44,16 +48,21 @@ O primeiro resultado é o dono efetivo na sessão atual.
 
 | Ficheiro | Dono | Como é gerido |
 |----------|------|---------------|
-| `~/.config/gtk-3.0/settings.ini` | Home Manager (read-only) | nix/.../modules/theming.nix |
-| `~/.config/gtk-4.0/settings.ini` | Home Manager (read-only) | nix/.../modules/theming.nix |
-| `~/.config/uwsm/env` | Home Manager (read-only) | nix/.../modules/desktop.nix |
-| `noctalia.css`, `noctalia.conf`, `*.colors` | Noctalia | Noctalia (templates / control center) |
+| `~/.config/gtk-3.0/settings.ini` | Stow (symlink para o repo) | `gtk/` pacote stow; editar no repo e `stow -R` |
+| `~/.config/gtk-4.0/settings.ini` | Stow (symlink para o repo) | `gtk/` pacote stow; editar no repo e `stow -R` |
+| `~/.config/uwsm/env` | Stow (symlink para o repo) | `uwsm/` pacote stow; editar no repo e `stow -R` |
+| `~/.config/hypr/` (hyprland.lua, config/, hyprtoolkit.conf, colors.conf, wallpapers/) | Stow (symlink para o repo) | `hypr/` pacote stow; `hypr/legacy/` é ignorado (`.stow-local-ignore`) |
+| `~/.config/kitty/kitty.conf` | Stow (symlink para o repo) | `kitty/` pacote stow |
+| `~/.config/noctalia/config.toml` | Stow (symlink para o repo) | `noctalia/` pacote stow. **Nota:** o Noctalia pode reescrever este ficheiro via templates/control center; como é symlink para o repo, o `git status` mostrará essas alterações. |
+| `~/.config/fontconfig/fonts.conf` | Stow (symlink para o repo) | `fontconfig/` pacote stow |
 | `qt6ct.conf` | script (ini_set) | setup_install.sh, etapa qt |
 | `kdeglobals` | script (ini_set) | setup_install.sh, etapa qt |
 | `~/.config/VSCodium/User/settings.json` | camada de apps | apps/vscode.sh (app_post) |
 
-Ficheiros do Home Manager são read-only para o utilizador: alteram-se no
-repo e aplicam-se com `hms` (`home-manager switch`).
+Ficheiros geridos pelo Home Manager são read-only para o utilizador: alteram-se no
+repo e aplicam-se com `hms` (`home-manager switch`). Agora o HM gere apenas CLIs
+e shell (zsh, starship, neovim, tmux, git, aliases); os dotfiles do desktop
+foram migrados para Stow.
 
 ## 5) Regra sobre `curl | sh`
 
