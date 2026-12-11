@@ -14,6 +14,10 @@ hl.env("GDK_BACKEND", "wayland,x11")
 hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 
+-- Electron (Brave, VSCodium, etc.) em Wayland — mitiga flicker/renderização
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+hl.env("ELECTRON_DISABLE_LINUX_INTEGRATION", "1")
+
 -- if you have an NVIDIA GPU uncomment the following lines:
 -- hl.env("GBM_BACKEND", "nvidia-drm") -- force GBM as a backend
 -- hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia") -- force GBM as a backend

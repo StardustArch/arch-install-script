@@ -54,4 +54,17 @@ EOF
   else
     echo "settings.json já existe. Mantendo configuração atual."
   fi
+
+  # Mitigar flicker/renderização do Electron em Wayland (Hyprland)
+  CHROMIUM_FLAGS="$HOME/.config/VSCodium/chromium-flags.conf"
+  mkdir -p "$(dirname "$CHROMIUM_FLAGS")"
+  if [ ! -f "$CHROMIUM_FLAGS" ]; then
+    echo "Criando chromium-flags.conf para o VSCodium..."
+    cat <<EOF > "$CHROMIUM_FLAGS"
+--ozone-platform-hint=auto
+--enable-features=UseOzonePlatform
+EOF
+  else
+    echo "chromium-flags.conf já existe. Mantendo configuração atual."
+  fi
 }
