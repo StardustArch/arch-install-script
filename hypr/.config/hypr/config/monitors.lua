@@ -2,7 +2,7 @@
 -- Example: output can be found with hyprctl monitors. Edit variables.lua for the monitor outputs instead of here directly
 
 hl.monitor({
-    output    = MONITOR1,
+    output    = MONITOR2,
     mode      = "preferred",
     position  = "auto",
     scale     = "1.0",

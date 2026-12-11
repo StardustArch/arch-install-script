@@ -2,8 +2,8 @@
 APP_GROUP="Multimédia"
 APP_DESC="Spotify + Spicetify (versão oficial fixa do Spicetify; sem spicetify-cli do nixpkgs/AUR — ver comentário abaixo)"
 
-APP_PACMAN=(spotify)
-APP_AUR=()
+APP_PACMAN=()
+APP_AUR=(spotify)
 APP_FLATPAK=()
 
 # Spicetify: binário oficial com versão fixa + sha256, instalado via install_release.
