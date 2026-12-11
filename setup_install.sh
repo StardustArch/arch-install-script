@@ -204,6 +204,9 @@ check_prerequisites() {
     mirrors)
       # Não tem pré-requisitos
       ;;
+    dotfiles)
+      # Pré-requisito: stow (verificado dentro da função stage_dotfiles)
+      ;;
     all)
       ;;
     *)
