@@ -17,15 +17,20 @@ app_post() {
   warn "em brave://extensions (Developer mode → Load unpacked)."
 
   # Mitigar flicker/renderização do Electron em Wayland (Hyprland)
+  # GPU antiga (AMD HD 5650M): forçar XWayland via ozone-platform=x11
   CHROMIUM_FLAGS="$HOME/.config/BraveSoftware/Brave-Browser/chromium-flags.conf"
   mkdir -p "$(dirname "$CHROMIUM_FLAGS")"
   if [ ! -f "$CHROMIUM_FLAGS" ]; then
     echo "Criando chromium-flags.conf para o Brave..."
     cat <<EOF > "$CHROMIUM_FLAGS"
+--ozone-platform=x11
 --ozone-platform-hint=auto
 --enable-features=UseOzonePlatform
 EOF
   else
-    echo "chromium-flags.conf já existe. Mantendo configuração atual."
+    echo "chromium-flags.conf já existe. Adicionando --ozone-platform=x11 se faltar..."
+    if ! grep -q -- '--ozone-platform=x11' "$CHROMIUM_FLAGS"; then
+      echo '--ozone-platform=x11' >> "$CHROMIUM_FLAGS"
+    fi
   fi
 }
