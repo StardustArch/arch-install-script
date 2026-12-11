@@ -578,50 +578,15 @@ stage_themes() {
   # ====================================================
   # 10. COMPATIBILIDADE DE TEMAS (NIX -> ARCH BRIDGE)
   # ====================================================
-  log "Etapa 9/10 - Compatibilidade de temas (Nix -> Arch Bridge)..."
+  # 9. COMPATIBILIDADE DE TEMAS (GTK/Qt base)
+  # ====================================================
+  log "Etapa 9/10 - Configuração base de temas GTK/Qt (essencial)..."
 
-  log "Criando pontes de ícones e temas para compatibilidade com Arch..."
+  # As paletas Aizome/Nord/Gruvbox e os temas de ícones/cursor do Noctalia
+  # são geridos pelo Noctalia (control center / templates); não é necessária
+  # nenhuma ponte do perfil Nix para ~/.local/share.
 
-  # Pastas onde o Arch e apps GTK procuram recursos por padrão
-  LOCAL_ICONS="$HOME/.local/share/icons"
-  LOCAL_THEMES="$HOME/.local/share/themes"
-
-  # Pastas onde o Nix instala os recursos
-  NIX_ICONS="$HOME/.nix-profile/share/icons"
-  NIX_THEMES="$HOME/.nix-profile/share/themes"
-
-  # 1. Garante que as pastas locais existem
-  mkdir -p "$LOCAL_ICONS"
-  mkdir -p "$LOCAL_THEMES"
-
-  # 2. Linkar Ícones e Cursors (Papirus, Bibata, etc)
-  if [ -d "$NIX_ICONS" ]; then
-    log "Linkando pacotes de ícones do perfil Nix..."
-    # O ln -sfn (symbolic, force, no-dereference) é ideal para scripts
-    for icon_dir in "$NIX_ICONS"/*; do
-      if [ -d "$icon_dir" ]; then
-        ln -sfn "$icon_dir" "$LOCAL_ICONS/"
-      fi
-    done
-  fi
-
-  # 3. Linkar Temas GTK (Nordic, Tokyonight, Gruvbox)
-  if [ -d "$NIX_THEMES" ]; then
-    log "Linkando temas GTK do perfil Nix..."
-    for theme_dir in "$NIX_THEMES"/*; do
-      if [ -d "$theme_dir" ]; then
-        ln -sfn "$theme_dir" "$LOCAL_THEMES/"
-      fi
-    done
-  fi
-
-  log "Linkando esquemas de GSettings para o Arch..."
-  mkdir -p ~/.local/share/glib-2.0/schemas
-  ln -sfn ~/.nix-profile/share/glib-2.0/schemas/* ~/.local/share/glib-2.0/schemas/
-  # Compila os esquemas para o sistema os reconhecer imediatamente
-  glib-compile-schemas ~/.local/share/glib-2.0/schemas
-
-  # Definir ícones e tema GTK via gsettings (sessão D-Bus; não falha se não houver sessão)
+  # Definir ícones e tema GTK base via gsettings (sessão D-Bus; não falha se não houver sessão)
   if command -v /usr/bin/gsettings &>/dev/null; then
     /usr/bin/gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark' 2>/dev/null || true
     /usr/bin/gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3' 2>/dev/null || true
@@ -630,7 +595,7 @@ stage_themes() {
     /usr/bin/gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 10' 2>/dev/null || true
   fi
 
-  log "Pontes criadas com sucesso! Thunar e Hyprland agora reconhecem os temas."
+  log "Configuração base de temas aplicada. Thunar e Hyprland reconhecem os temas."
 
   log "Ativando serviços..."
   # Habilitar e iniciar o serviço greetd
