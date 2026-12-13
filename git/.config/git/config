@@ -1,0 +1,7 @@
+[include]
+    path = ~/.config/git/identity
+http.sslverify=false
+http.postbuffer=524288000
+http.version=HTTP/1.1
+url.https://github.com/.insteadof=git@github.com:
+url.https://github.com/.insteadof=git@github.com:
