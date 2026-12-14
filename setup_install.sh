@@ -13,7 +13,7 @@ NC='\033[0m'
 
 DOTFILES_DIR="$HOME/dotfiles"
 REPO_DIR="$HOME/arch-install-script"
-NIX_CONF_DIR="$HOME/arch-install-script/nix/.config/home-manager"
+NIX_CONF_DIR="$HOME/arch-install-script/legacy/home-manager"
 
 # Etapa a executar (por omissão executa tudo)
 STAGE="${1:-all}"
@@ -34,17 +34,18 @@ Uso: $0 [--stage=<etapa> | <etapa>]
 Executa o setup 'ARCH ETERNO' de forma modular. Sem argumentos executa todas as etapas.
 
 Etapas disponíveis:
-  mirrors   1 - Otimização de mirrors (reflector)
-  yay       2 - Verificação/instalação do AUR helper (yay)
-  packages  3 - Atualização e instalação de pacotes base (pacman + yay)
-  plymouth  4 - Configuração do Plymouth (hook mkinitcpio, GRUB, tema, initramfs)
-  greetd    5 - Configuração do Display Manager (Greetd + tuigreet)
-  cache     6 - Inicialização de cache e ficheiro de tema
-  nix       7 - Instalação do Nix, flakes, Home Manager e dotfiles
-  zsh       8 - Definir Zsh do Nix como shell padrão
-  themes    9 - Compatibilidade de temas (Nix -> Arch bridge) e serviços
-  qt       10 - Tema Qt/KDE (qt6ct-kde, esquema 'noctalia' para o Dolphin)
-  dotfiles 11 - Liga dotfiles do desktop via GNU Stow (hypr, kitty, noctalia, gtk, uwsm, fontconfig)
+  mirrors       1 - Otimização de mirrors (reflector)
+  yay           2 - Verificação/instalação do AUR helper (yay)
+  packages      3 - Atualização e instalação de pacotes base (pacman + yay)
+  user-packages 4 - Pacotes CLI do utilizador (shell, editor, git, tmux, etc.)
+  plymouth      5 - Configuração do Plymouth (hook mkinitcpio, GRUB, tema, initramfs)
+  greetd        6 - Configuração do Display Manager (Greetd + tuigreet)
+  cache         7 - Inicialização de cache e ficheiro de tema
+  nix           8 - Instalação do Nix, flakes, Home Manager e dotfiles (DEPRECATED)
+  zsh           9 - Definir Zsh (pacman) como shell padrão
+  themes       10 - Compatibilidade de temas (Nix -> Arch bridge) e serviços
+  qt           11 - Tema Qt/KDE (qt6ct-kde, esquema 'noctalia' para o Dolphin)
+  dotfiles     12 - Liga dotfiles via GNU Stow (hypr, kitty, noctalia, gtk, uwsm, fontconfig, zsh, git, tmux)
 
   Aplicações opcionais (camada apps): ./apps.sh --plan | --install ...
 
@@ -190,6 +191,14 @@ check_prerequisites() {
         exit 1
       fi
       ;;
+    user-packages)
+      log "Validando pré-requisitos da etapa 'user-packages'..."
+      if ! command -v yay &>/dev/null; then
+        err "yay não está instalado (necessário para pacotes AUR)."
+        err "Execute primeiro: $0 --stage=yay"
+        exit 1
+      fi
+      ;;
     fonts)
       log "Validando pré-requisitos da etapa 'fonts'..."
       if ! command -v yay &>/dev/null; then
@@ -316,6 +325,46 @@ stage_packages() {
     log "Habilitando Podman Socket..."
     systemctl --user enable --now podman.socket
   fi
+}
+
+stage_user_packages() {
+  # ==========================================
+  # 4. PACOTES CLI DO UTILIZADOR (ex-Home Manager)
+  # ==========================================
+  log "Etapa 4 - Pacotes CLI do utilizador (shell, editor, git, tmux, ferramentas)..."
+
+  # Lista de pacotes de utilizador (ex-Home Manager home.packages + shell programs)
+  # Nomes confirmados com `pacman -Si` / `yay -Si` (todos no repositório extra,
+  # oficial; nenhum é AUR). `gh` nao existe no pacman nem no AUR: ver relatorio
+  # docs/SHELL-PORT.md (marcado NAO VERIFICADO / NAO ENCONTRADO).
+  USER_PKGS=(
+      eza bat ripgrep fzf fd jq tldr fastfetch lazygit
+      grim slurp swappy wl-clipboard
+      neovim zsh starship zoxide yazi tmux fontconfig
+      zsh-autosuggestions zsh-syntax-highlighting stow
+  )
+
+  # Separar pacotes oficiais de AUR (yay instala ambos, mas podemos logar).
+  # Nenhum pacote desta lista e AUR (confirmado com pacman -Si / yay -Si).
+  local AUR_PKGS=()
+  local OFFICIAL_PKGS=()
+  for pkg in "${USER_PKGS[@]}"; do
+    if [[ " ${AUR_PKGS[*]} " =~ " ${pkg} " ]]; then
+      log "Pacote AUR detetado: $pkg"
+    else
+      OFFICIAL_PKGS+=("$pkg")
+    fi
+  done
+
+  log "Instalando pacotes oficiais: ${OFFICIAL_PKGS[*]}"
+  yay -S --noconfirm --needed "${OFFICIAL_PKGS[@]}"
+
+  if [ ${#AUR_PKGS[@]} -gt 0 ]; then
+    log "Instalando pacotes AUR: ${AUR_PKGS[*]}"
+    yay -S --noconfirm --needed "${AUR_PKGS[@]}"
+  fi
+
+  log "Pacotes de utilizador instalados."
 }
 
 stage_fonts() {
@@ -472,118 +521,66 @@ stage_cache() {
 
 stage_nix() {
   # ==========================================
-  # 7. INSTALAÇÃO DO NIX & ATIVAÇÃO DE FLAKES
+  # 8. NIX / HOME MANAGER (DEPRECATED)
   # ==========================================
-  log "Etapa 7/10 - Instalação do Nix & ativação de Flakes..."
-
-  # 1. Tenta carregar o Nix caso ele já exista mas não esteja no PATH
-  for profile in "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh" "$HOME/.nix-profile/etc/profile.d/nix.sh" "/etc/profile.d/nix.sh"; do
-    if [ -e "$profile" ]; then
-      log "Nix detectado no disco. Carregando ambiente..."
-      . "$profile"
-    fi
-  done
-
-  # 2. Agora sim, verifica se o comando 'nix' está disponível
-  if ! command -v nix &> /dev/null; then
-    log "Nix não encontrado. Instalando (via Determinate Systems)..."
-    curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix | sh -s -- install --no-confirm
-
-    # Carrega imediatamente após instalar
-    [ -e "/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh" ] && . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
-  else
-    log "Nix já está instalado e ativo. Ignorando instalação."
-  fi
-
-  # 3. Habilitar suporte a Flakes (apenas se necessário)
-  mkdir -p ~/.config/nix
-  if ! grep -q "flakes" ~/.config/nix/nix.conf 2>/dev/null; then
-    log "Habilitando suporte a Flakes..."
-    echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
-  fi
-
-  # --- 3. BOOTSTRAP DOS DOTFILES ---
-  log "Preparando Dotfiles..."
-
-  # ==========================================
-  # GESTÃO DE GIT PARA FLAKES
-  # ==========================================
-  # Define o caminho exato onde estão os teus ficheiros Nix
-  NIX_CONF_DIR="$HOME/arch-install-script/nix/.config/home-manager"
-  REPO_DIR="$HOME/arch-install-script"
-
-  if [ -d "$REPO_DIR/.git" ]; then
-    log "Garantindo que os ficheiros em $NIX_CONF_DIR estão rastreados pelo Git..."
-
-    # Entramos na raiz do repositório para o git add funcionar corretamente
-    cd "$REPO_DIR"
-
-    # Adicionamos os ficheiros pelo caminho relativo à raiz do repo
-    git add nix/.config/home-manager/flake.nix nix/.config/home-manager/home.nix 2>/dev/null || true
-
-    log "Ficheiros rastreados. O Nix agora consegue vê-los."
-  fi
-
-  # ====================================================
-  # APLICAÇÃO ÚNICA E ROBUSTA DO HOME MANAGER
-  # ====================================================
-  log "Aplicando configuração do Home Manager..."
-
-  export NIXPKGS_ALLOW_UNFREE=1
-  export XDG_DATA_DIRS="$HOME/.nix-profile/share:/usr/local/share:/usr/share:$XDG_DATA_DIRS"
-
-  # Utilizador detetado dinamicamente em runtime
-  CURRENT_USER="$(whoami)"
-
-  # Escolhe o comando home-manager: usa o instalado localmente se disponível,
-  # senão executa diretamente do GitHub via nix run (bootstrapping)
-  if command -v home-manager &> /dev/null; then
-    HM_CMD="home-manager"
-  else
-    HM_CMD="nix run github:nix-community/home-manager/release-24.11 --"
-  fi
-
-  log "Aplicando Home Manager para o utilizador '$CURRENT_USER'..."
-
-  # O dbus-run-session resolve o erro 'ServiceUnknown' em sessões sem D-Bus
-  if command -v dbus-run-session &> /dev/null; then
-    dbus-run-session -- $HM_CMD switch -b backup --impure --flake "$NIX_CONF_DIR#$CURRENT_USER"
-  else
-    $HM_CMD switch -b backup --impure --flake "$NIX_CONF_DIR#$CURRENT_USER"
-  fi
+  log "Etapa 8 - Nix / Home Manager (DEPRECATED)..."
+  echo
+  echo "  descontinuado: Home Manager substituído por pacman+stow"
+  echo "  Consulte docs/MIGRATION-PHASE2.md para a sequência de migração."
+  echo
+  echo "  Esta etapa já não instala nem configura o Nix/Home Manager."
+  echo "  Os pacotes de utilizador estão na etapa 'user-packages'."
+  echo "  Os dotfiles (zsh, git, tmux, hypr, kitty, noctalia, gtk, uwsm, fontconfig)"
+  echo "  estão na etapa 'dotfiles' via GNU Stow."
+  echo
+  echo "  O Nix NÃO é desinstalado automaticamente. Decida mais tarde se o remove."
 }
 
 stage_zsh() {
   # ====================================================
-  # 8. DEFINIR ZSH DO NIX COMO DEFAULT
+  # 9. DEFINIR ZSH (PACMAN) COMO SHELL PADRÃO
   # ====================================================
-  log "Etapa 8/10 - Definir Zsh do Nix como shell padrão..."
+  log "Etapa 9 - Definir Zsh (pacman) como shell padrão..."
 
-  echo "Setting Zsh as the default shell..."
+  local PACMAN_ZSH_PATH="/usr/bin/zsh"
 
-  # 1. Localiza o binário do Zsh instalado pelo Nix
-  NIX_ZSH_PATH=$(which zsh)
-
-  # 2. Adiciona o caminho ao /etc/shells se não estiver lá (necessário para o chsh aceitar)
-  if ! grep -q "$NIX_ZSH_PATH" /etc/shells; then
-    echo "Adding Nix Zsh to /etc/shells..."
-    echo "$NIX_ZSH_PATH" | sudo tee -a /etc/shells
+  # 1. Verifica se o zsh do pacman existe
+  if [ ! -x "$PACMAN_ZSH_PATH" ]; then
+    err "Zsh não encontrado em $PACMAN_ZSH_PATH. Execute primeiro: $0 --stage=user-packages"
+    exit 1
   fi
 
-  # 3. Altera o shell do utilizador stardust
-  # Usamos sudo chsh para evitar o prompt de password e forçar a alteração
-  sudo chsh -s "$NIX_ZSH_PATH" $(whoami)
+  # 2. Adiciona o caminho ao /etc/shells se não estiver lá (necessário para o chsh aceitar)
+  if ! grep -q "$PACMAN_ZSH_PATH" /etc/shells; then
+    log "Adicionando $PACMAN_ZSH_PATH a /etc/shells..."
+    echo "$PACMAN_ZSH_PATH" | sudo tee -a /etc/shells
+  fi
 
-  echo "Shell changed to Zsh! (You might need to relog to see the effect)"
+  # 3. Altera o shell do utilizador se for o do Nix
+  local CURRENT_SHELL=$(getent passwd "$(whoami)" | cut -d: -f7)
+  if [[ "$CURRENT_SHELL" == /nix/store/*zsh* ]] || [[ "$CURRENT_SHELL" == /home/*/.nix-profile/bin/zsh ]]; then
+    log "Shell atual é do Nix ($CURRENT_SHELL). A alterar para $PACMAN_ZSH_PATH..."
+    sudo chsh -s "$PACMAN_ZSH_PATH" "$(whoami)"
+  elif [ "$CURRENT_SHELL" = "$PACMAN_ZSH_PATH" ]; then
+    log "Shell já é $PACMAN_ZSH_PATH. Nada a fazer."
+  else
+    warn "Shell atual ($CURRENT_SHELL) não é do Nix nem do pacman. A alterar para $PACMAN_ZSH_PATH..."
+    sudo chsh -s "$PACMAN_ZSH_PATH" "$(whoami)"
+  fi
+
+  # NOTA: Não removemos entradas do Nix de /etc/shells (idempotente, só reporta)
+  if grep -q "/nix/store.*zsh" /etc/shells; then
+    warn "Entradas do Nix zsh ainda presentes em /etc/shells (mantidas por idempotência)."
+  fi
+
+  log "Shell definido para Zsh (pacman)! (Pode ser necessário novo login para ver o efeito)"
 }
 
 stage_themes() {
   # ====================================================
   # 10. COMPATIBILIDADE DE TEMAS (NIX -> ARCH BRIDGE)
   # ====================================================
-  # 9. COMPATIBILIDADE DE TEMAS (GTK/Qt base)
-  # ====================================================
-  log "Etapa 9/10 - Configuração base de temas GTK/Qt (essencial)..."
+  log "Etapa 10 - Configuração base de temas GTK/Qt + relatório de itens obsoletos da ponte Nix->Arch..."
 
   # As paletas Aizome/Nord/Gruvbox e os temas de ícones/cursor do Noctalia
   # são geridos pelo Noctalia (control center / templates); não é necessária
@@ -599,6 +596,15 @@ stage_themes() {
   fi
 
   log "Configuração base de temas aplicada. Thunar e Hyprland reconhecem os temas."
+
+  # Relatório de itens da ponte Nix->Arch que ficaram obsoletos com a migração para pacman+stow
+  log "Itens da ponte Nix->Arch que ficaram obsoletos (NÃO removidos automaticamente):"
+  echo "  - GSettings schemas do perfil Nix (~/.nix-profile/share/glib-2.0/schemas/)"
+  echo "  - Ícones/temas do perfil Nix (~/.nix-profile/share/icons/, ~/.nix-profile/share/themes/)"
+  echo "  - XDG_DATA_DIRS com Nix à frente (agora gerido via ~/.zshenv e ~/.config/uwsm/env)"
+  echo "  - dconf settings (era: home.nix dconf.enable + dconf.settings; agora: apenas ficheiros ini GTK via stow/gtk)"
+  echo "  - fonts.fontconfig.enable do HM (agora: pacote fontconfig + stow/fontconfig)"
+  echo "  - programs.home-manager.enable (deixa de fazer sentido sem HM)"
 
   log "Ativando serviços..."
   # Habilitar e iniciar o serviço greetd
@@ -686,12 +692,12 @@ stage_qt() {
 }
 
 # ==========================================
-# 11. DOTFILES VIA GNU STOW (desktop)
+# 12. DOTFILES VIA GNU STOW (desktop + shell/cli)
 # ==========================================
 stage_dotfiles() {
-  log "Etapa 11/11 - Ligação de dotfiles do desktop via GNU Stow..."
+  log "Etapa 12 - Ligação de dotfiles via GNU Stow (desktop + shell/cli)..."
 
-  local STOW_PACKAGES=(hypr kitty noctalia gtk uwsm fontconfig)
+  local STOW_PACKAGES=(hypr kitty noctalia gtk uwsm fontconfig zsh git tmux)
   local pkg src rel target target_real backup_root ts
 
   backup_root="$HOME/.local/state/arch-install-script/backup"
@@ -758,6 +764,46 @@ stage_dotfiles() {
   log "A executar: stow --no-folding -R -t '$HOME' -d '$REPO_DIR' ${STOW_PACKAGES[*]}"
   stow --no-folding -R -t "$HOME" -d "$REPO_DIR" "${STOW_PACKAGES[@]}"
   log "Stow concluído."
+
+  # Pós-stow: criar ~/.config/git/identity se não existir
+  local GIT_IDENTITY="$HOME/.config/git/identity"
+  if [ ! -f "$GIT_IDENTITY" ]; then
+    log "A criar $GIT_IDENTITY..."
+    local GIT_NAME="${GIT_NAME:-}"
+    local GIT_EMAIL="${GIT_EMAIL:-}"
+    if [ -z "$GIT_NAME" ] || [ -z "$GIT_EMAIL" ]; then
+      if [ -t 0 ]; then
+        # Terminal interativo: perguntar
+        read -rp "Git user.name: " GIT_NAME
+        read -rp "Git user.email: " GIT_EMAIL
+      else
+        warn "Sem terminal interativo e GIT_NAME/GIT_EMAIL não definidos."
+        warn "Crie manualmente $GIT_IDENTITY com [user] name/email."
+      fi
+    fi
+    if [ -n "$GIT_NAME" ] && [ -n "$GIT_EMAIL" ]; then
+      mkdir -p "$(dirname "$GIT_IDENTITY")"
+      cat > "$GIT_IDENTITY" <<EOF
+[user]
+    name = $GIT_NAME
+    email = $GIT_EMAIL
+EOF
+      log "Criado $GIT_IDENTITY"
+    fi
+  fi
+
+  # Pós-stow: instalar TPM (tmux plugin manager) se faltar
+  local TPM_DIR="$HOME/.tmux/plugins/tpm"
+  if [ ! -d "$TPM_DIR" ]; then
+    log "A instalar TPM (tmux plugin manager)..."
+    git clone --depth 1 https://github.com/tmux-plugins/tpm "$TPM_DIR"
+  fi
+
+  # Pós-stow: instalar plugins tmux via TPM
+  if [ -x "$TPM_DIR/bin/install_plugins" ]; then
+    log "A instalar plugins tmux via TPM..."
+    "$TPM_DIR/bin/install_plugins"
+  fi
 }
 
 # ==========================================
@@ -774,11 +820,11 @@ if [[ "$STAGE" == "all" ]]; then
   stage_mirrors
   stage_yay
   stage_packages
+  stage_user_packages
   stage_fonts
   stage_plymouth
   stage_greetd
   stage_cache
-  stage_nix
   stage_dotfiles
   stage_zsh
   stage_themes
@@ -818,18 +864,19 @@ if [[ "$STAGE" == "all" ]]; then
 else
   log ">>> INICIANDO SETUP 'ARCH ETERNO' (etapa isolada: $STAGE) <<<"
   case "$STAGE" in
-    mirrors)   stage_mirrors ;;
-    yay)       stage_yay ;;
-    packages)  stage_packages ;;
-    fonts)     stage_fonts ;;
-    plymouth)  stage_plymouth ;;
-    greetd)    stage_greetd ;;
-    cache)     stage_cache ;;
-    nix)       stage_nix ;;
-    zsh)       stage_zsh ;;
-    themes)    stage_themes ;;
-    qt)        stage_qt ;;
-    dotfiles)  stage_dotfiles ;;
+    mirrors)        stage_mirrors ;;
+    yay)            stage_yay ;;
+    packages)       stage_packages ;;
+    user-packages)  stage_user_packages ;;
+    fonts)          stage_fonts ;;
+    plymouth)       stage_plymouth ;;
+    greetd)         stage_greetd ;;
+    cache)          stage_cache ;;
+    nix)            stage_nix ;;
+    zsh)            stage_zsh ;;
+    themes)         stage_themes ;;
+    qt)             stage_qt ;;
+    dotfiles)       stage_dotfiles ;;
     *)
       err "Etapa desconhecida: $STAGE"
       usage
