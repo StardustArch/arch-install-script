@@ -15,6 +15,9 @@ do repo.
 | `gtk` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` |
 | `uwsm` | `~/.config/uwsm/env` |
 | `fontconfig` | `~/.config/fontconfig/fonts.conf` |
+| `zsh` | `~/.zshrc`, `~/.zshenv` |
+| `git` | `~/.config/git/config` (inclui `~/.config/git/identity`, nao commitado) |
+| `tmux` | `~/.config/tmux/tmux.conf` |
 
 ## Adicionar um novo pacote
 
@@ -29,7 +32,7 @@ do repo.
 Sempre rode primeiro com `--dry-run` (via `./setup_install.sh --stage=dotfiles --dry-run`) ou, diretamente com stow:
 
 ```bash
-stow --no-folding -n -v -t "$HOME" -d "$REPO_DIR" hypr kitty noctalia gtk uwsm fontconfig
+stow --no-folding -n -v -t "$HOME" -d "$REPO_DIR" hypr kitty noctalia gtk uwsm fontconfig zsh git tmux
 ```
 
 O `--no-folding` é obrigatório: o Noctalia escreve noutros ficheiros das mesmas
@@ -44,7 +47,7 @@ pastas (gtk.css, noctalia.css, …), por isso as pastas têm de continuar reais.
 ou diretamente:
 
 ```bash
-stow --no-folding -R -t "$HOME" -d "$REPO_DIR" hypr kitty noctalia gtk uwsm fontconfig
+stow --no-folding -R -t "$HOME" -d "$REPO_DIR" hypr kitty noctalia gtk uwsm fontconfig zsh git tmux
 ```
 
 ## Desfazer
@@ -58,7 +61,7 @@ stow -D -t "$HOME" -d "$REPO_DIR" <nome>
 Desfazer todos:
 
 ```bash
-stow -D -t "$HOME" -d "$REPO_DIR" hypr kitty noctalia gtk uwsm fontconfig
+stow -D -t "$HOME" -d "$REPO_DIR" hypr kitty noctalia gtk uwsm fontconfig zsh git tmux
 ```
 
 Os ficheiros reais que tinham sido movidos para backup ficam em
