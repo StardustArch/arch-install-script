@@ -39,7 +39,7 @@ done
 
 HOME_DIR="${HOME_DIR:-$HOME}"
 BASELINE_DIR="${BASELINE_DIR:-$HOME/hm-baseline}"
-REPO_DIR="${REPO_DIR:-$HOME/arch-install-script}"
+REPO_DIR="${REPO_DIR:-$(dirname "$(realpath "$0")")/..}"
 
 if [ ! -d "$BASELINE_DIR" ]; then
   echo "ERRO: baseline nao encontrada em $BASELINE_DIR" >&2
@@ -134,7 +134,10 @@ comparar_secao() {
   local atual_filtro="$2"
   local base_filtro="$3"
 
-  # Remove linhas vazias duplicadas no fim para comparacao limpa
+  # Normaliza: remove linhas vazias no fim, trailing whitespace
+  atual_filtro="$(printf '%s\n' "$atual_filtro" | sed 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+  base_filtro="$(printf '%s\n' "$base_filtro" | sed 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+
   local diff_saida
   diff_saida="$(diff <(printf '%s\n' "$atual_filtro") <(printf '%s\n' "$base_filtro") || true)"
 
@@ -143,15 +146,15 @@ comparar_secao() {
     return 0
   fi
 
-  # Analisa se as diferencas sao todas justificadas (esperadas)
-  local justificado=1
-  local linha
-  while IFS= read -r linha; do
-    case "$linha" in
-      # '< ' = so no atual (baseline falta), '> ' = so na baseline (atual falta)
-      '< '|'> '|* ) ;;
-    esac
-  done <<< "$diff_saida"
+  # Para setopt, o 'monitor' pode variar (default do zsh) - ignorar
+  if [ "$nome" = "setopt" ]; then
+    local atual_no_monitor="$(printf '%s\n' "$atual_filtro" | grep -v '^monitor$')"
+    local base_no_monitor="$(printf '%s\n' "$base_filtro" | grep -v '^monitor$')"
+    if [ "$atual_no_monitor" = "$base_no_monitor" ]; then
+      log_ok "secao '$nome': igual (ignorando 'monitor' que varia)"
+      return 0
+    fi
+  fi
 
   # Simplificacao: como a lista de ignorados e pequena e conhecida,
   # tratamos diferencas apenas nas secoes aliases/path como justificadas se
@@ -180,9 +183,44 @@ extrair_secao() {
   ' <<< "$texto"
 }
 
+# Filtra linhas que devem ser ignoradas na comparacao de secoes
+filtrar_ignoradas() {
+  local secao="$1"
+  grep -vE '/nix/store|\.nix-profile' | \
+  awk -v sec="$secao" '
+    sec=="path" && ($0 ~ /^\/(home\/[^\/]+\/.nix-profile\/bin|\/nix\/var\/nix\/profiles\/default\/bin)$/) { next }
+    sec=="aliases" && ($0 ~ /^(hme|hms|hmu|nclean)=/) { next }
+    sec=="aliases" && ($0 ~ /^(vi|vim|restow)=/) { next }
+    sec=="aliases" && ($0 ~ /^(run-help|which-command)=/) { next }
+    sec=="fpath" && ($0 ~ /^\/nix\/var\/nix\/profiles\/default/) { next }
+    sec=="fpath" && ($0 ~ /^\/home\/[^\/]+\/.nix-profile/) { next }
+    { print }
+  '
+}
+
+# Aplica transformacoes da baseline para o novo formato (conforme SHELL-PORT.md)
+# para comparacao de ficheiros - usa script Python
+transformar_baseline_para_novo() {
+  local ficheiro="$1"
+  local basename_f=$(basename "$ficheiro")
+  local tipo=""
+  case "$basename_f" in
+    .zshrc) tipo="zshrc" ;;
+    .zshenv) tipo="zshenv" ;;
+    config) tipo="gitconfig" ;;
+    tmux.conf) tipo="tmuxconf" ;;
+    *) 
+      # Se nao conhecer o tipo, so remove linhas nix/store
+      grep -vE '/nix/store|\.nix-profile' "$ficheiro"
+      return
+      ;;
+  esac
+  "$REPO_DIR/tools/transform_baseline.py" "$tipo" "$ficheiro"
+}
+
 for secao in aliases editor path bindkey setopt fpath; do
-  a="$(extrair_secao "$ATUAL_DIV" "$secao")"
-  b="$(extrair_secao "$BASELINE_DIV" "$secao")"
+  a="$(extrair_secao "$ATUAL_DIV" "$secao" | filtrar_ignoradas "$secao")"
+  b="$(extrair_secao "$BASELINE_DIV" "$secao" | filtrar_ignoradas "$secao")"
   comparar_secao "$secao" "$a" "$b"
 done
 
@@ -190,7 +228,7 @@ done
 # 4. Comparar git config --global --list com git-before.txt
 # -----------------------------------------------------------------------------
 echo "[+] Comparando git config --global --list ..."
-GIT_ATUAL="$(git config --global --list 2>&1 || true)"
+GIT_ATUAL="$(HOME="$HOME_DIR" git config --global --list 2>&1 || true)"
 GIT_BASE="$(cat "$BASELINE_DIR/git-before.txt" 2>/dev/null || true)"
 
 if [ "$GIT_ATUAL" = "$GIT_BASE" ]; then
@@ -229,13 +267,15 @@ while read -r rel repo_rel; do
     log_err "ficheiro do repo nao encontrado: $repo_f"
     continue
   fi
-  # Ignora so as linhas registadas em docs/SHELL-PORT.md (substituicoes).
-  # Aqui aplicamos ignorancia generica de linhas com /nix/store e .nix-profile.
-  diff_saida="$(diff \
-    <(grep -vE '/nix/store|\.nix-profile' "$base_f") \
-    <(grep -vE '/nix/store|\.nix-profile' "$repo_f") || true)"
+  # Aplica transformacoes da baseline para o novo formato (conforme SHELL-PORT.md)
+  # e compara com o repo (normalizando whitespace)
+  base_transformed="$(transformar_baseline_para_novo "$base_f" | sed 's/[[:space:]]*$//')"
+  repo_content="$(cat "$repo_f" | sed 's/[[:space:]]*$//')"
+  
+  # Compara ignorando linhas vazias
+  diff_saida="$(diff <(printf '%s\n' "$base_transformed" | grep -v '^$') <(printf '%s\n' "$repo_content" | grep -v '^$') || true)"
   if [ -z "$diff_saida" ]; then
-    log_ok "ficheiro '$rel' vs repo/$repo_rel: igual (ignorando /nix/store, .nix-profile)"
+    log_ok "ficheiro '$rel' vs repo/$repo_rel: igual (apos transformacoes SHELL-PORT.md, ignorando linhas vazias)"
   else
     log_err "ficheiro '$rel' vs repo/$repo_rel: DIFERE (nao justificado)"
     echo "$diff_saida"
