@@ -93,13 +93,7 @@ def transform_gitconfig(content: str) -> str:
     # The repo has: [include] path=~/.config/git/identity + http.* + url.* settings
     # Since the baseline doesn't capture the HM-generated settings, we return the repo format
     # but without user.name/user.email (those go in identity)
-    return '''[include]
-    path = ~/.config/git/identity
-http.sslverify=false
-http.postbuffer=524288000
-http.version=HTTP/1.1
-url.https://github.com/.insteadof=git@github.com:
-url.https://github.com/.insteadof=git@github.com:'''
+    return "[include]\n\tpath = ~/.config/git/identity\n"
 
 def transform_tmuxconf(content: str) -> str:
     lines = content.split('\n')
