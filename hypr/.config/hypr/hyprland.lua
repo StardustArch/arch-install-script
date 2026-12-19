@@ -13,3 +13,6 @@ require("config.workspaces")
 require("config.windowrules")
 require("config.autostart")
 require("config.binds")
+
+-- For Noctalia Color templates
+require("noctalia").apply_theme()
