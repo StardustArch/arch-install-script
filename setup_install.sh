@@ -303,7 +303,7 @@ stage_packages() {
       gvfs-gphoto2 gvfs-mtp gvfs-nfs vlc ntfsprogs
       gvfs-onedrive gvfs-smb gvfs-wsdd ntfs-3g
       greetd greetd-tuigreet
-      noctalia uwsm adw-gtk-theme qt6ct-kde hyprpicker kde-cli-tools less github-cli
+      noctalia uwsm adw-gtk-theme qt6ct-kde hyprpicker kde-cli-tools
       # Temas de cursor e ícones (AUR) — necessários para o cursor não desaparecer em bare metal
       bibata-cursor-theme papirus-icon-theme
       podman distrobox podman-compose btop plymouth
@@ -338,7 +338,7 @@ stage_user_packages() {
   # oficial; nenhum é AUR). `gh` nao existe no pacman nem no AUR: ver relatorio
   # docs/SHELL-PORT.md (marcado NAO VERIFICADO / NAO ENCONTRADO).
   USER_PKGS=(
-      eza bat ripgrep fzf fd jq tldr fastfetch lazygit
+      eza bat ripgrep fzf fd jq tldr fastfetch lazygit less github-cli
       grim slurp swappy wl-clipboard
       neovim zsh starship zoxide yazi tmux fontconfig
       zsh-autosuggestions zsh-syntax-highlighting stow
