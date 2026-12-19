@@ -1,3 +1,4 @@
 # Environment variables
 export EDITOR=nvim
-export PATH="$HOME/.local/bin:$PATH"
+typeset -U path
+path=("$HOME/.local/bin" $path)
