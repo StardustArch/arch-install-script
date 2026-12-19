@@ -52,8 +52,8 @@ if [[ $TERM != "dumb" ]]; then
 fi
 
 alias -- cat=bat
-alias -- ll='eza -l -g --icons'
-alias -- ls='eza --icons'
+alias -- ll='eza -l -g --icons=auto'
+alias -- ls='eza --icons=auto'
 alias -- update='sudo pacman -Syu'
 alias -- vi=nvim
 alias -- vim=nvim

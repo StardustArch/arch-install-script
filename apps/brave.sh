@@ -7,7 +7,7 @@ APP_DESC="Navegador Brave (pacote pendente de confirmação — ver TODO abaixo)
 # pacote a instalar. Pendente de 'yay -Si brave' (ou equivalente) antes de
 # preencher APP_PACMAN.
 APP_PACMAN=()
-APP_AUR=()
+APP_AUR=(brave-bin)
 APP_FLATPAK=()
 APP_RELEASES=()
 
@@ -16,21 +16,15 @@ app_post() {
   warn "Na primeira vez, carregue a pasta ~/.local/state/noctalia/community-templates/brave"
   warn "em brave://extensions (Developer mode → Load unpacked)."
 
-  # Mitigar flicker/renderização do Electron em Wayland (Hyprland)
-  # GPU antiga (AMD HD 5650M): forçar XWayland via ozone-platform=x11
-  CHROMIUM_FLAGS="$HOME/.config/BraveSoftware/Brave-Browser/chromium-flags.conf"
-  mkdir -p "$(dirname "$CHROMIUM_FLAGS")"
-  if [ ! -f "$CHROMIUM_FLAGS" ]; then
-    echo "Criando chromium-flags.conf para o Brave..."
-    cat <<EOF > "$CHROMIUM_FLAGS"
---ozone-platform=x11
---ozone-platform-hint=auto
---enable-features=UseOzonePlatform
+  # Remove configuração legada de XWayland, caso exista
+  rm -f "$HOME/.config/BraveSoftware/Brave-Browser/chromium-flags.conf"
+
+  # Wayland nativo sem flicker em GPU antiga (AMD Mobility Radeon HD 5650 / r600g)
+  local FLAGS_FILE="$HOME/.config/brave-flags.conf"
+  mkdir -p "$(dirname "$FLAGS_FILE")"
+  cat <<'EOF' > "$FLAGS_FILE"
+--ozone-platform=wayland
+--enable-wayland-ime
+--disable-gpu-compositing
 EOF
-  else
-    echo "chromium-flags.conf já existe. Adicionando --ozone-platform=x11 se faltar..."
-    if ! grep -q -- '--ozone-platform=x11' "$CHROMIUM_FLAGS"; then
-      echo '--ozone-platform=x11' >> "$CHROMIUM_FLAGS"
-    fi
-  fi
 }

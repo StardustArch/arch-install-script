@@ -1,11 +1,12 @@
 -- Hyprland default apps (StardustArch - mantido do projeto original)
 TERMINAL     = "kitty"
 FILE_MANAGER = "thunar"
-BROWSER      = "brave --ozone-platform=x11"
-EDITOR       = "codium --ozone-platform=x11"
+BROWSER      = "brave"
+EDITOR       = "codium"
 CALCULATOR   = "qalculate-gtk"
 
 -- Monitors
+MONITOR1 = ""
 MONITOR2 = ""
 MONITOR3 = ""
 PRIMARY_MONITOR = MONITOR2

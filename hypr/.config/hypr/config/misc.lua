@@ -13,19 +13,18 @@ hl.config({
         middle_click_paste = false,
         enable_swallow = true,
         swallow_regex = "(kitty|ghostty|[Kk]onsole|Alacritty|gnome-terminal|xfce[0-9]?-terminal)",
-        vrr = 2,
+        vrr = 0,
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
     },
     render = {
-        direct_scanout = 2,
+        direct_scanout = 0,
     },
     xwayland = {
-        force_zero_scaling = true
+        enabled = false, -- mude para true apenas se precisar rodar algum app X11 antigo
+        force_zero_scaling = true,
     },
     cursor = {
-        -- Força renderização por software do cursor; evita sumiço em hardware real
-        -- com GPUs integradas (Intel/AMD) onde o hardware cursor pode falhar.
         no_hardware_cursors = 1,
     },
 })
