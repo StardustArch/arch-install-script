@@ -303,7 +303,7 @@ stage_packages() {
       gvfs-gphoto2 gvfs-mtp gvfs-nfs vlc ntfsprogs
       gvfs-onedrive gvfs-smb gvfs-wsdd ntfs-3g
       greetd greetd-tuigreet
-      noctalia uwsm adw-gtk-theme qt6ct-kde hyprpicker kde-cli-tools
+      noctalia uwsm adw-gtk-theme qt6ct-kde hyprpicker kde-cli-tools less github-cli
       # Temas de cursor e ícones (AUR) — necessários para o cursor não desaparecer em bare metal
       bibata-cursor-theme papirus-icon-theme
       podman distrobox podman-compose btop plymouth
