@@ -32,15 +32,13 @@ EXTENSIONS=(
 )
 
 app_post() {
-  VSCODE_DIR="$HOME/.config/VSCodium/User" # Caminho do 'codium' no Arch
-  # Se usares 'code', o caminho é "$HOME/.config/Code/User"
-
+  local VSCODE_DIR="$HOME/.config/VSCodium/User" # Caminho do 'codium' no Arch
   mkdir -p "$VSCODE_DIR"
-  SETTINGS_FILE="$VSCODE_DIR/settings.json"
+  local SETTINGS_FILE="$VSCODE_DIR/settings.json"
 
   if [ ! -f "$SETTINGS_FILE" ]; then
     echo "Criando settings.json padrão do VSCodium..."
-    cat <<EOF > "$SETTINGS_FILE"
+    cat <<'EOF' > "$SETTINGS_FILE"
 {
     "workbench.colorTheme": "Nightingale",
     "workbench.iconTheme": "material-icon-theme",
@@ -55,21 +53,15 @@ EOF
     echo "settings.json já existe. Mantendo configuração atual."
   fi
 
-  # Mitigar flicker/renderização do Electron em Wayland (Hyprland)
-  # GPU antiga (AMD HD 5650M): forçar XWayland via ozone-platform=x11
-  CHROMIUM_FLAGS="$HOME/.config/VSCodium/chromium-flags.conf"
-  mkdir -p "$(dirname "$CHROMIUM_FLAGS")"
-  if [ ! -f "$CHROMIUM_FLAGS" ]; then
-    echo "Criando chromium-flags.conf para o VSCodium..."
-    cat <<EOF > "$CHROMIUM_FLAGS"
---ozone-platform=x11
---ozone-platform-hint=auto
---enable-features=UseOzonePlatform
+  # Remove configuração legada de XWayland, caso exista
+  rm -f "$HOME/.config/VSCodium/chromium-flags.conf"
+
+  # Wayland nativo sem flicker em GPU antiga (AMD Mobility Radeon HD 5650 / r600g)
+  local FLAGS_FILE="$HOME/.config/codium-flags.conf"
+  mkdir -p "$(dirname "$FLAGS_FILE")"
+  cat <<'EOF' > "$FLAGS_FILE"
+--ozone-platform=wayland
+--enable-wayland-ime
+--disable-gpu-compositing
 EOF
-  else
-    echo "chromium-flags.conf já existe. Adicionando --ozone-platform=x11 se faltar..."
-    if ! grep -q -- '--ozone-platform=x11' "$CHROMIUM_FLAGS"; then
-      echo '--ozone-platform=x11' >> "$CHROMIUM_FLAGS"
-    fi
-  fi
 }

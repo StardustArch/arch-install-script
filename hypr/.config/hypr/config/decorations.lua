@@ -34,13 +34,14 @@ hl.config({
     decoration = {
         dim_special = 0.3,
         rounding = 1,
-        active_opacity = 0.95,
-        inactive_opacity = 0.85,
-        fullscreen_opacity = 1,
+        active_opacity = 1.0,
+        inactive_opacity = 1.0,
+        fullscreen_opacity = 1.0,
         blur = {
-            size = 6,
-            passes = 3,
-            special = true,
+            enabled = false,
+        },
+        shadow = {
+            enabled = false,
         },
     },
 })
