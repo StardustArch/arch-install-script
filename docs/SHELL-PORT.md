@@ -44,7 +44,7 @@ pacman -S sobre o HOME real). Caminhos seguem a convencao do Arch.
 |------|---------------|------|--------|
 | hm-session-vars | `. "/nix/store/...hm-session-vars.sh/etc/profile.d/hm-session-vars.sh"` | **removido** | removido |
 | __HM_ZSH_SESS_VARS_SOURCED | `if [[ -z "$__HM_ZSH_SESS_VARS_SOURCED" ]]; then export ...=1; fi` | **removido** | removido |
-| EDITOR | vinha do HM (home.sessionVariables / editor.nix defaultEditor) | `export EDITOR=nvim` | igual |
+| PATH | `export PATH=...` (via hm-session-vars) | `typeset -U path` + `path=("$HOME/.local/bin" $path)` | alterado: o HM evitava duplicados com `__HM_ZSH_SESS_VARS_SOURCED`; o `typeset -U` faz o mesmo |
 | PATH | vinha do HM (sessionPath) | `export PATH="$HOME/.local/bin:$PATH"` | igual |
 
 ## 3. environment.d/10-home-manager.conf -> destino das variaveis
@@ -56,7 +56,7 @@ LOCALE_ARCHIVE_2_27=/nix/store/...glibc-locales-2.40-224/lib/locale/locale-archi
 
 Destino: **apagar**. NAO se copia o XDG_DATA_DIRS com o Nix à frente (o objetivo e elimina-lo).
 As variaveis de sessão systemd relevantes (PATH, EDITOR) passam a viver em:
-- `~/.zshenv`: `EDITOR=nvim`, `PATH="$HOME/.local/bin:$PATH"`
+- `~/.zshenv`: `EDITOR=nvim`, `path=("$HOME/.local/bin" $path)`
 - `~/.config/uwsm/env`: `PATH="$HOME/.local/bin:$PATH` (formato ja usado pelo ficheiro)
 - `LOCALE_ARCHIVE_2_27`: nao e transferida (era apenas do perfil Nix glibc).
 

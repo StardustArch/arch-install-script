@@ -84,7 +84,7 @@ def transform_zshenv(content: str) -> str:
     output = '\n'.join(result).strip()
     if output:
         output += '\n'
-    output += 'export EDITOR=nvim\nexport PATH="$HOME/.local/bin:$PATH"'
+    output += 'export EDITOR=nvim\ntypeset -U path\npath=("$HOME/.local/bin" $path)'
     return output
 
 def transform_gitconfig(content: str) -> str:
